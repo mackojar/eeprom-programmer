@@ -5,11 +5,14 @@
 #define EEPROM_D7 12
 #define WRITE_EN 13
 
+// QH -> A15
+// D13 -> baza tranzystora
+
 /*
  * Output the address bits and outputEnable signal using shift registers.
  */
-void setAddress(int address, bool outputEnable) {
-  shiftOut(SHIFT_DATA, SHIFT_CLK, MSBFIRST, (address >> 8) | (outputEnable ? 0x00 : 0x80));
+void setAddress(int address) {
+  shiftOut(SHIFT_DATA, SHIFT_CLK, MSBFIRST, (address >> 8));
   shiftOut(SHIFT_DATA, SHIFT_CLK, MSBFIRST, address);
 
   digitalWrite(SHIFT_LATCH, LOW);
@@ -25,7 +28,7 @@ byte readEEPROM(int address) {
   for (int pin = EEPROM_D0; pin <= EEPROM_D7; pin += 1) {
     pinMode(pin, INPUT);
   }
-  setAddress(address, /*outputEnable*/ true);
+  setAddress(address);
 
   byte data = 0;
   for (int pin = EEPROM_D7; pin >= EEPROM_D0; pin -= 1) {
@@ -39,7 +42,7 @@ byte readEEPROM(int address) {
  * Write a byte to the EEPROM at the specified address.
  */
 void writeEEPROM(int address, byte data) {
-  setAddress(address, /*outputEnable*/ false);
+  setAddress(address);
   for (int pin = EEPROM_D0; pin <= EEPROM_D7; pin += 1) {
     pinMode(pin, OUTPUT);
   }
@@ -48,9 +51,9 @@ void writeEEPROM(int address, byte data) {
     digitalWrite(pin, data & 1);
     data = data >> 1;
   }
-  digitalWrite(WRITE_EN, LOW);
-  delayMicroseconds(1);
-  digitalWrite(WRITE_EN, HIGH);
+  // digitalWrite(WRITE_EN, LOW);
+  delayMicroseconds(100);
+  //digitalWrite(WRITE_EN, HIGH);
   delay(10);
 }
 
@@ -75,11 +78,7 @@ void printContents() {
 }
 
 
-// 4-bit hex decoder for common anode 7-segment display
-byte data[] = { 0x81, 0xcf, 0x92, 0x86, 0xcc, 0xa4, 0xa0, 0x8f, 0x80, 0x84, 0x88, 0xe0, 0xb1, 0xc2, 0xb0, 0xb8 };
-
-// 4-bit hex decoder for common cathode 7-segment display
-// byte data[] = { 0x7e, 0x30, 0x6d, 0x79, 0x33, 0x5b, 0x5f, 0x70, 0x7f, 0x7b, 0x77, 0x1f, 0x4e, 0x3d, 0x4f, 0x47 };
+byte data[] = { 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0x0e, 0x0f, 0x10 };
 
 
 void setup() {
@@ -87,15 +86,18 @@ void setup() {
   pinMode(SHIFT_DATA, OUTPUT);
   pinMode(SHIFT_CLK, OUTPUT);
   pinMode(SHIFT_LATCH, OUTPUT);
-  digitalWrite(WRITE_EN, HIGH);
   pinMode(WRITE_EN, OUTPUT);
-  Serial.begin(57600);
+  digitalWrite(WRITE_EN, LOW);
+  Serial.begin(9600);
+
 
   // Erase entire EEPROM
   Serial.print("Erasing EEPROM");
+  digitalWrite(WRITE_EN, HIGH);
+  delay(10);
+
   for (int address = 0; address <= 2047; address += 1) {
     writeEEPROM(address, 0xff);
-
     if (address % 64 == 0) {
       Serial.print(".");
     }
@@ -107,12 +109,12 @@ void setup() {
   Serial.print("Programming EEPROM");
   for (int address = 0; address < sizeof(data); address += 1) {
     writeEEPROM(address, data[address]);
-
     if (address % 64 == 0) {
       Serial.print(".");
     }
   }
   Serial.println(" done");
+  digitalWrite(WRITE_EN, LOW);
 
 
   // Read and print out the contents of the EERPROM
