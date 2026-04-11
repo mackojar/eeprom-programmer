@@ -1,6 +1,7 @@
 #include <avr/pgmspace.h>
 //#include "data.h"
-#include "rr2.h"
+//#include "rr2.h"
+#include "test-rom.h"
 #include "pin.h"
 #include "utils.h"
 
@@ -53,6 +54,11 @@ void verifyEEPROMProgrammed() {
       Serial.println(buf);
       return;
     }
+  }
+  for (int address = 0xFFC; address < 0x1000; address += 1) { 
+    uint8_t actual = readEEPROM(address);
+    sprintf(buf, "Last 4 bytes: address %03x: %02x", address, actual);
+    Serial.println(buf);
   }
   Serial.println("Verification successful");
 }
