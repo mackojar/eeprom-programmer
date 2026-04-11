@@ -1,5 +1,6 @@
 #include <avr/pgmspace.h>
-#include "data.h"
+//#include "data.h"
+#include "rr2.h"
 #include "pin.h"
 #include "utils.h"
 
@@ -25,7 +26,8 @@ void printContents() {
 }
 
 void programEEPROM() {
-  Serial.print("Programming EEPROM");
+  Serial.print("Programming EEPROM: ");
+  Serial.println(sizeof(data));
 //  char buf[80];
   for (int address = 0; address < sizeof(data); address += 1) { 
     uint8_t val = pgm_read_byte(&data[address]);
@@ -40,7 +42,8 @@ void programEEPROM() {
 }
 
 void verifyEEPROMProgrammed() {
-  Serial.println("Verifying EEPROM...");
+  Serial.print("Verifying EEPROM: ");
+  Serial.println(sizeof(data));
   char buf[100];
   for (int address = 0; address < sizeof(data); address += 1) { 
     uint8_t expected = pgm_read_byte(&data[address]);
