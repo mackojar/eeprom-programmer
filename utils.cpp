@@ -2,7 +2,7 @@
 #include "pin.h"
 #include "utils.h"
 
-void setAddress(int address) {
+void setAddress(uint16_t address) {
   shiftOut(SHIFT_DATA, SHIFT_CLK, MSBFIRST, (address >> 8));
   shiftOut(SHIFT_DATA, SHIFT_CLK, MSBFIRST, address);
   digitalWrite(SHIFT_LATCH, LOW);
@@ -10,16 +10,16 @@ void setAddress(int address) {
   digitalWrite(SHIFT_LATCH, LOW);
 }
 
-byte readEEPROM(int address) {
+uint8_t readEEPROM(uint16_t address) {
   setAddress(address);
-  for (int pin = EEPROM_D0; pin <= EEPROM_D7; pin += 1) {
+  for (int pin = EEPROM_D0; pin <= EEPROM_D7; pin++) {
     pinMode(pin, INPUT);
   }
   digitalWrite(PIN_CE, LOW);
   delayMicroseconds(200);
 
-  byte data = 0;
-  for (int pin = EEPROM_D7; pin >= EEPROM_D0; pin -= 1) {
+  uint8_t data = 0;
+  for (int pin = EEPROM_D7; pin >= EEPROM_D0; pin--) {
     data = (data << 1) + digitalRead(pin);
   }
 
@@ -28,12 +28,12 @@ byte readEEPROM(int address) {
   return data;
 }
 
-void writeEEPROM(int address, byte data) {
+void writeEEPROM(uint16_t address, uint8_t data) {
   setAddress(address);
-  for (int pin = EEPROM_D0; pin <= EEPROM_D7; pin += 1) {
+  for (int pin = EEPROM_D0; pin <= EEPROM_D7; pin++) {
     pinMode(pin, OUTPUT);
   }
-  for (int pin = EEPROM_D0; pin <= EEPROM_D7; pin += 1) {
+  for (int pin = EEPROM_D0; pin <= EEPROM_D7; pin++) {
     digitalWrite(pin, data & 1);
     data = data >> 1;
   }
@@ -43,27 +43,22 @@ void writeEEPROM(int address, byte data) {
   delay(10);
 }
 
-void eraseEEPROM() {
-  Serial.print("Erasing EEPROM: set 0xFF to all addresses");
-  for (int address = 0; address <= 4095; address += 1) {
-    writeEEPROM(address, 0xFF);
-    if (address % 64 == 0) {
-      Serial.print(".");
-    }
-  }
-  Serial.println(" done");
-}
-
 void verifyEEPROMErased() {
-  Serial.println("Verifying EEPROM");
-  char buf[100];
-  for (int address = 0; address <= 4095; address += 1) {
-    byte data = readEEPROM(address);
-    if (data != 0xFF) {
-      sprintf(buf, "Verification failed at address %03x: expected 0xFF, got %02x", address, data);
+  Serial.println("Verifying EEPROM is erased...");
+  uint16_t address = 0;
+  uint8_t expected = 0xFF;
+  while (true) {
+    uint8_t actual = readEEPROM(address);
+    if (expected != actual) {
+      char buf[100];
+      sprintf(buf, "Verification failed at address %04x: expected %02x, got %02x", address, expected, actual);
       Serial.println(buf);
       return;
     }
+    if (address == 0xFFFF) {
+      break;
+    }
+    address++;
   }
   Serial.println("Verification done");
 }

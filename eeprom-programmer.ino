@@ -1,24 +1,26 @@
 #include <avr/pgmspace.h>
-//#include "data.h"
-//#include "rr2.h"
-#include "test-rom.h"
 #include "pin.h"
 #include "utils.h"
+
+#include "game1.h"
+#include "game2.h"
+#include "game3.h"
 
 // QH -> A15
 // D13 -> baza tranzystora albo PIN CE
 
-void printContents() {
-  Serial.println("Reading EEPROM, first 256 bytes:");
+void printContents(uint16_t offset = 0) {
+  Serial.print("Reading EEPROM, first 256 bytes, offset 0x");
+  Serial.println(offset, HEX);
 
-  for (int base = 0; base <= 255; base += 16) {
-    byte data[16];
-    for (int offset = 0; offset <= 15; offset += 1) {
-      data[offset] = readEEPROM(base + offset);
+  for (uint16_t base = 0; base <= 255; base += 16) {
+    uint8_t data[16];
+    for (uint16_t base_offset = 0; base_offset <= 15; base_offset++) {
+      data[base_offset] = readEEPROM(offset + base + base_offset);
     }
 
     char buf[80];
-    sprintf(buf, "%03x:  %02x %02x %02x %02x %02x %02x %02x %02x   %02x %02x %02x %02x %02x %02x %02x %02x",
+    sprintf(buf, "%04x:  %02x %02x %02x %02x %02x %02x %02x %02x   %02x %02x %02x %02x %02x %02x %02x %02x",
             base, data[0], data[1], data[2], data[3], data[4], data[5], data[6], data[7],
             data[8], data[9], data[10], data[11], data[12], data[13], data[14], data[15]);
 
@@ -26,15 +28,12 @@ void printContents() {
   }
 }
 
-void programEEPROM() {
+void programEEPROM(uint8_t *data, size_t data_size, uint16_t offset) {
   Serial.print("Programming EEPROM: ");
-  Serial.println(sizeof(data));
-//  char buf[80];
-  for (int address = 0; address < sizeof(data); address += 1) { 
+  Serial.println(data_size);
+  for (uint16_t address = 0; address < data_size; address++) { 
     uint8_t val = pgm_read_byte(&data[address]);
-//    sprintf(buf, "Write %02x into %d", val, address);
-//    Serial.println(buf);
-    writeEEPROM(address, val);
+    writeEEPROM(offset + address, val);
     if (address % 64 == 0) {
       Serial.print(".");
     }
@@ -42,27 +41,23 @@ void programEEPROM() {
   Serial.println(" done");
 }
 
-void verifyEEPROMProgrammed() {
+void verifyEEPROMProgrammed(uint8_t *data, size_t data_size, uint16_t offset) {
   Serial.print("Verifying EEPROM: ");
-  Serial.println(sizeof(data));
+  Serial.println(data_size);
+  printContents(offset);
   char buf[100];
-  for (int address = 0; address < sizeof(data); address += 1) { 
+  uint16_t address = 0;
+  for (uint16_t address = 0; address <= data_size ; address++) { 
     uint8_t expected = pgm_read_byte(&data[address]);
-    uint8_t actual = readEEPROM(address);
+    uint8_t actual = readEEPROM(offset + address);
     if (expected != actual) {
-      sprintf(buf, "Verification failed at address %03x: expected %02x, got %02x", address, expected, actual);
+      sprintf(buf, "Verification failed at address %04x: expected %02x, got %02x", address, expected, actual);
       Serial.println(buf);
       return;
     }
   }
-  for (int address = 0xFFC; address < 0x1000; address += 1) { 
-    uint8_t actual = readEEPROM(address);
-    sprintf(buf, "Last 4 bytes: address %03x: %02x", address, actual);
-    Serial.println(buf);
-  }
   Serial.println("Verification successful");
 }
-
 
 void setup() {
   Serial.begin(9600);
@@ -74,14 +69,15 @@ void setup() {
   delay(10);
 
   verifyEEPROMErased();
-
-  programEEPROM();
-
-  printContents();
-  verifyEEPROMProgrammed();
-  
+ 
+  programEEPROM(game1, sizeof(game1), 0x0000);
+  programEEPROM(game2, sizeof(game2), 0x1000);
+  programEEPROM(game3, sizeof(game3), 0x2000);
+ 
+  verifyEEPROMProgrammed(game1, sizeof(game1), 0x0000);
+  verifyEEPROMProgrammed(game2, sizeof(game2), 0x1000);
+  verifyEEPROMProgrammed(game3, sizeof(game3), 0x2000);
 }
-
 
 void loop() {
   // put your main code here, to run repeatedly:
