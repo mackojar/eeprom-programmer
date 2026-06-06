@@ -28,9 +28,11 @@ void printContents(uint16_t offset = 0) {
   }
 }
 
-void programEEPROM(uint8_t *data, size_t data_size, uint16_t offset) {
+void programEEPROM(const uint8_t *data, size_t data_size, uint16_t offset) {
   Serial.print("Programming EEPROM: ");
   Serial.println(data_size);
+  setAddress(offset, 1);
+  delay(500);
   for (uint16_t address = 0; address < data_size; address++) { 
     uint8_t val = pgm_read_byte(&data[address]);
     writeEEPROM(offset + address, val);
@@ -38,10 +40,12 @@ void programEEPROM(uint8_t *data, size_t data_size, uint16_t offset) {
       Serial.print(".");
     }
   }
+  setAddress(offset, 0);
+  delay(500);
   Serial.println(" done");
 }
 
-void verifyEEPROMProgrammed(uint8_t *data, size_t data_size, uint16_t offset) {
+bool verifyEEPROMProgrammed(const uint8_t *data, size_t data_size, uint16_t offset) {
   Serial.print("Verifying EEPROM: ");
   Serial.println(data_size);
   printContents(offset);
@@ -53,10 +57,22 @@ void verifyEEPROMProgrammed(uint8_t *data, size_t data_size, uint16_t offset) {
     if (expected != actual) {
       sprintf(buf, "Verification failed at address %04x: expected %02x, got %02x", address, expected, actual);
       Serial.println(buf);
-      return;
+      return false;
     }
   }
   Serial.println("Verification successful");
+  return true;
+}
+
+void program(const uint8_t *data, size_t data_size, uint16_t offset) {
+  int counter = 0;
+  do {
+    if (counter > 15) {
+      Serial.println("Too many attempts to program EEPROM, giving up");
+      return;
+    }
+    programEEPROM(data, data_size, offset);
+  } while (!verifyEEPROMProgrammed(data, data_size, offset));
 }
 
 void setup() {
@@ -68,18 +84,17 @@ void setup() {
   digitalWrite(PIN_CE, HIGH);
   delay(10);
 
-  verifyEEPROMErased();
+  if (!verifyEEPROMErased()) {
+    Serial.println("EEPROM is not erased! Please erase it before programming.");
+    return;
+  }
+
+  program(game1, sizeof(game1), 0x0000);
+  program(game2, sizeof(game2), 0x1000);
+  program(game3, sizeof(game3), 0x2000);
  
-  programEEPROM(game1, sizeof(game1), 0x0000);
-  programEEPROM(game2, sizeof(game2), 0x1000);
-  programEEPROM(game3, sizeof(game3), 0x2000);
- 
-  verifyEEPROMProgrammed(game1, sizeof(game1), 0x0000);
-  verifyEEPROMProgrammed(game2, sizeof(game2), 0x1000);
-  verifyEEPROMProgrammed(game3, sizeof(game3), 0x2000);
 }
 
 void loop() {
   // put your main code here, to run repeatedly:
-
 }
