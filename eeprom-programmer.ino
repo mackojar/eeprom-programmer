@@ -30,7 +30,10 @@ void printContents(uint16_t offset = 0) {
 
 void programEEPROM(const uint8_t *data, size_t data_size, uint16_t offset) {
   Serial.print("Programming EEPROM: ");
-  Serial.println(data_size);
+  Serial.print("Offset: 0x");
+  Serial.print(offset, HEX);
+  Serial.print(", Size: ");
+  Serial.println(data_size);  
   setAddress(offset, 1);
   delay(500);
   for (uint16_t address = 0; address < data_size; address++) { 
@@ -51,7 +54,7 @@ bool verifyEEPROMProgrammed(const uint8_t *data, size_t data_size, uint16_t offs
   printContents(offset);
   char buf[100];
   uint16_t address = 0;
-  for (uint16_t address = 0; address <= data_size ; address++) { 
+  for (uint16_t address = 0; address < data_size ; address++) { 
     uint8_t expected = pgm_read_byte(&data[address]);
     uint8_t actual = readEEPROM(offset + address);
     if (expected != actual) {
@@ -96,5 +99,10 @@ void setup() {
 }
 
 void loop() {
-  // put your main code here, to run repeatedly:
+  // setAddress(0, 0);
+  // Serial.println("Flag set to 0, ");
+  // delay(5000);
+  // setAddress(0, 1);
+  // Serial.println("Flag set to 1, ");
+  // delay(5000);
 }
